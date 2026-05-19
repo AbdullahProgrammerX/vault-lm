@@ -1,0 +1,58 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    profiles:
+      - local-llm
+    restart: unless-stopped
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      LLM_BASE_URL: http://ollama:11434
+      EMBEDDING_BASE_URL: http://ollama:11434
+    volumes:
+      - chroma_data:/app/chroma_data
+      - ./data:/app/data:ro
+    depends_on:
+      - ollama
+    profiles:
+      - local-llm
+    restart: unless-stopped
+
+  api-standalone:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - chroma_data:/app/chroma_data
+    restart: unless-stopped
+
+  ingest:
+    build: .
+    env_file:
+      - .env
+    environment:
+      LLM_BASE_URL: http://ollama:11434
+      EMBEDDING_BASE_URL: http://ollama:11434
+    volumes:
+      - chroma_data:/app/chroma_data
+      - ./data:/app/data:ro
+    command: python scripts/ingest.py --reset
+    profiles:
+      - setup
+    depends_on:
+      - ollama
+
+volumes:
+  chroma_data:
+  ollama_data:
